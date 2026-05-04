@@ -64,12 +64,18 @@ else
 LIBTRACEIO_QATZIP=
 endif
 
+if HAVE_LIBAWS_S3
+LIBTRACEIO_S3=ior-s3.c iow-s3.c s3-helper.c s3-helper.h
+else
+LIBTRACEIO_S3=
+endif
+
 libwandio_la_SOURCES=wandio.c ior-peek.c ior-stdio.c ior-thread.c \
 		iow-stdio.c iow-thread.c wandio.h wandio_internal.h \
 		$(LIBTRACEIO_ZLIB) $(LIBTRACEIO_BZLIB) $(LIBTRACEIO_LZO) \
                 $(LIBTRACEIO_LZMA) $(LIBTRACEIO_HTTP) $(LIBTRACEIO_ZSTD) \
                 $(LIBTRACEIO_LZ4)  $(LIBTRACEIO_ZSTD_LZ4) \
-                $(LIBTRACEIO_QATZIP)
+                $(LIBTRACEIO_QATZIP) $(LIBTRACEIO_S3)
 
 AM_CPPFLAGS = @ADD_INCLS@
 libwandio_la_LIBADD = @LIBWANDIO_LIBS@

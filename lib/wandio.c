@@ -164,6 +164,17 @@ static io_t *create_io_reader(const char *filename, int autodetect) {
         if (stdfile) {
                 DEBUG_PIPELINE("stdio");
                 base = stdio_open(filename);
+        } else if (strncmp(filename, "s3://", 5) == 0) {
+#if HAVE_LIBAWS_S3
+                DEBUG_PIPELINE("s3");
+                base = s3_open(filename);
+#else
+                fprintf(stderr,
+                        "%s is an S3 URI but libwandio has not been built "
+                        "with AWS S3 (aws-c-s3) support!\n",
+                        filename);
+                return NULL;
+#endif
         } else {
 #if HAVE_HTTP
                 /* is this a swift file? */
@@ -408,7 +419,19 @@ DLLEXPORT iow_t *wandio_wcreate(const char *filename, int compress_type,
         assert(compression_level >= 0 && compression_level <= 9);
         assert(compress_type != WANDIO_COMPRESS_MASK);
 
-        base = stdio_wopen(filename, flags);
+        if (strncmp(filename, "s3://", 5) == 0) {
+#if HAVE_LIBAWS_S3
+                base = s3_wopen(filename);
+#else
+                fprintf(stderr,
+                        "%s is an S3 URI but libwandio has not been built "
+                        "with AWS S3 (aws-c-s3) support!\n",
+                        filename);
+                return NULL;
+#endif
+        } else {
+                base = stdio_wopen(filename, flags);
+        }
         if (!base)
                 return NULL;
         iow = base;

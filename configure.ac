@@ -311,6 +311,36 @@ AS_IF([test "x$have_curl" = "xyes"], [
         with_http=no]
 )
 
+# AWS C SDK (aws-c-s3) support.  The AWS SDK does not ship pkg-config
+# files, so we look for headers and link in the static archives directly
+# from the prefix supplied via --with-aws-s3=PATH (default: no).
+AC_ARG_WITH([aws-s3],
+        AS_HELP_STRING([--with-aws-s3@<:@=PATH@:>@],
+                [build with support for reading and writing files on AWS S3 using the AWS C SDK installed at PATH]))
+
+with_aws_s3_resolved=no
+AS_IF([test "x$with_aws_s3" != "xno" -a "x$with_aws_s3" != "x"], [
+        AS_IF([test "x$with_aws_s3" = "xyes"],
+              [AC_MSG_ERROR([--with-aws-s3 requires a path to the AWS C SDK install prefix])])
+        AS_IF([test ! -f "$with_aws_s3/include/aws/s3/s3_client.h"],
+              [AC_MSG_ERROR([AWS C SDK not found at $with_aws_s3 (missing include/aws/s3/s3_client.h)])])
+
+        ADD_INCLS="$ADD_INCLS -I$with_aws_s3/include"
+        # The SDK ships static libraries that depend on each other; the
+        # link order below is tested against AWS C SDK 0.7.x releases.
+        # libcrypto/libssl come from the SDK's bundled aws-lc.
+        LIBWANDIO_LIBS="$LIBWANDIO_LIBS \
+            -L$with_aws_s3/lib \
+            -laws-c-s3 -laws-c-auth -laws-c-http -laws-c-io -laws-c-cal \
+            -laws-c-compression -laws-c-sdkutils -laws-checksums \
+            -laws-c-common -ls2n -lssl -lcrypto -lpthread -lrt -lm -ldl"
+        ADD_LDFLAGS="$ADD_LDFLAGS -L$with_aws_s3/lib"
+        AC_DEFINE(HAVE_LIBAWS_S3, 1, "Compiled with AWS S3 support")
+        with_aws_s3_resolved=yes
+])
+AS_IF([test "x$with_aws_s3_resolved" != "xyes"],
+      [AC_DEFINE(HAVE_LIBAWS_S3, 0, "Compiled with AWS S3 support")])
+
 # Define automake conditionals for use in our Makefile.am files
 AM_CONDITIONAL([HAVE_BZLIB], [test "x$with_bzip2" != "xno"])
 AM_CONDITIONAL([HAVE_ZLIB], [test "x$with_zlib" != "xno"])
@@ -321,6 +351,7 @@ AM_CONDITIONAL([HAVE_QATZIP], [ test "x$with_qatzip" != "xno"])
 AM_CONDITIONAL([HAVE_LZ4], [ test "x$with_lz4" != "xno"])
 AM_CONDITIONAL([HAVE_ZSTD_OR_LZ4], [ test "x$with_zstd" != "xno" -o "x$with_lz4" != "xno"])
 AM_CONDITIONAL([HAVE_HTTP], [ test "x$with_http" != "xno"])
+AM_CONDITIONAL([HAVE_LIBAWS_S3], [ test "x$with_aws_s3_resolved" = "xyes"])
 
 # Set all our output variables
 AC_SUBST([LIBWANDIO_LIBS])
@@ -373,3 +404,4 @@ reportopt "Compiled with compressed file (zstd) support" $with_zstd
 reportlz4opt "Compiled with compressed file (lz4) support" $with_lz4
 reportopt "Compiled with Intel QuickAssist Technology support" $with_qatzip
 reportopt "Compiled with http read (libcurl) support" $with_http
+reportopt "Compiled with AWS S3 (aws-c-s3) support" $with_aws_s3_resolved
